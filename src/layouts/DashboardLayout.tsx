@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   LineChart,
+  LogOut,
   Menu,
   Settings,
   Shield,
@@ -49,7 +50,7 @@ const nav = [
   { to: '/coming-soon/promotions', label: 'Promotions', icon: Gift },
   { to: '/coming-soon/support', label: 'Support & Tickets', icon: LifeBuoy },
   { to: '/coming-soon/reports', label: 'Report', icon: LineChart },
-  { to: '/coming-soon/settings', label: 'Settings', icon: Settings },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
 const titles: Record<string, string> = {
@@ -61,6 +62,7 @@ const titles: Record<string, string> = {
   '/food/orders': 'Food Orders',
   '/restaurants': 'Restaurants',
   '/finance/wallet': 'Wallet & Transactions',
+  '/settings': 'Settings',
 }
 
 export function DashboardLayout() {
@@ -113,7 +115,7 @@ export function DashboardLayout() {
               <span>{admin?.name ?? 'Debit'}</span>
             </div>
             <button type="button" onClick={() => void logout()} title="Sign out">
-              <Settings className="size-5" />
+              <LogOut className="size-5" />
             </button>
           </div>
         </header>

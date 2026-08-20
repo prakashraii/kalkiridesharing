@@ -8,7 +8,6 @@ const titles: Record<string, string> = {
   promotions: 'Promotions',
   support: 'Support & Tickets',
   reports: 'Reports',
-  settings: 'Settings',
 }
 
 export function ComingSoonPage() {
