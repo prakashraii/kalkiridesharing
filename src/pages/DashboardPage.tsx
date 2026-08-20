@@ -1,66 +1,20 @@
-import { useEffect } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bike, Car, Ticket, Users, Wallet } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
-import { api, type Kpi } from '../lib/api'
-import { getRealtimeSocket } from '../lib/socket'
 import { formatMoney, formatNumber, timeAgo } from '../lib/cn'
 import { StatCard } from '../components/ui/StatCard'
-
-type Summary = {
-  kpis: {
-    totalRevenue: Kpi
-    activeRiders: Kpi
-    activeUsers: Kpi
-    rentalVehicles: Kpi
-    subscriptions: Kpi
-  }
-  revenueSeries: { label: string; value: number }[]
-  rideActivity: { cancelled: number; scheduled: number; inProgress: number; completed: number }
-  alerts: { id: string; message: string; createdAt: string }[]
-  topRideDrivers: { id: string; name: string; publicId: string; trips: number; earningsCents: number }[]
-  topDeliveryDrivers: { id: string; name: string; publicId: string; trips: number; earningsCents: number }[]
-  mapPoints: {
-    id: string
-    lat: number
-    lng: number
-    label?: string
-    activity: 'IDLE' | 'ACTIVE_RIDE' | 'FOOD_DELIVERY'
-    driver: { name: string; publicId: string }
-  }[]
-}
-
-const activityColor = {
-  IDLE: '#22c55e',
-  ACTIVE_RIDE: '#3b82f6',
-  FOOD_DELIVERY: '#ef4444',
-}
+import { LiveActivityMap } from '../components/maps/LiveActivityMap'
+import { useDashboardViewModel } from '../viewmodels/useDashboardViewModel'
+import type { DashboardDriver } from '../models/dashboard'
 
 export function DashboardPage() {
-  const qc = useQueryClient()
-  const { data, isLoading } = useQuery({
-    queryKey: ['dashboard'],
-    queryFn: async () => (await api.get<Summary>('/dashboard/summary?period=today')).data,
-  })
+  const { data, activityTotal, isLoading, isError } = useDashboardViewModel()
 
-  useEffect(() => {
-    const socket = getRealtimeSocket()
-    const refresh = () => qc.invalidateQueries({ queryKey: ['dashboard'] })
-    socket.on('map.updated', refresh)
-    socket.on('alert.created', refresh)
-    return () => {
-      socket.off('map.updated', refresh)
-      socket.off('alert.created', refresh)
-    }
-  }, [qc])
-
-  if (isLoading || !data) {
+  if (isLoading) {
     return <p className="text-slate-500">Loading dashboard…</p>
   }
-
-  const activityTotal =
-    data.rideActivity.cancelled + data.rideActivity.scheduled + data.rideActivity.inProgress + data.rideActivity.completed
+  if (isError || !data) {
+    return <p className="text-rose-600">Could not load dashboard.</p>
+  }
 
   return (
     <div className="space-y-4">
@@ -103,12 +57,15 @@ export function DashboardPage() {
             <span className="rounded border border-slate-200 px-2 py-1 text-xs">Today</span>
           </div>
           <div className="flex h-[160px] items-center justify-center">
-            <div className="relative flex size-36 items-center justify-center rounded-full border-[14px] border-emerald-500" style={{
-              borderTopColor: '#ef4444',
-              borderRightColor: '#3b82f6',
-              borderBottomColor: '#eab308',
-              borderLeftColor: '#22c55e',
-            }}>
+            <div
+              className="relative flex size-36 items-center justify-center rounded-full border-[14px] border-emerald-500"
+              style={{
+                borderTopColor: '#ef4444',
+                borderRightColor: '#3b82f6',
+                borderBottomColor: '#eab308',
+                borderLeftColor: '#22c55e',
+              }}
+            >
               <div className="text-center">
                 <p className="text-lg font-semibold">{formatNumber(activityTotal)}</p>
                 <p className="text-[10px] text-slate-500">Rides</p>
@@ -147,16 +104,7 @@ export function DashboardPage() {
             <Legend color="#ef4444" label="Food delivery" />
           </div>
           <div className="h-[250px]">
-            <MapContainer center={[27.7, 85.32]} zoom={12} scrollWheelZoom={false}>
-              <TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-              {data.mapPoints.map((p) => (
-                <CircleMarker key={p.id} center={[p.lat, p.lng]} radius={10} pathOptions={{ color: activityColor[p.activity], fillOpacity: 0.7 }}>
-                  <Popup>
-                    {p.driver.name} ({p.driver.publicId}) — {p.label ?? p.activity}
-                  </Popup>
-                </CircleMarker>
-              ))}
-            </MapContainer>
+            <LiveActivityMap points={data.mapPoints} />
           </div>
         </section>
       </div>
@@ -173,13 +121,7 @@ function Legend({ color, label }: { color: string; label: string }) {
   )
 }
 
-function DriverList({
-  title,
-  rows,
-}: {
-  title: string
-  rows: { id: string; name: string; publicId: string; trips: number; earningsCents: number }[]
-}) {
+function DriverList({ title, rows }: { title: string; rows: DashboardDriver[] }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="mb-3 flex items-center justify-between">

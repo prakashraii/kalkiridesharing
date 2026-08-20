@@ -18,8 +18,7 @@ import {
   Wallet,
   Car,
 } from 'lucide-react'
-import { api } from '../lib/api'
-import { useAuth } from '../store/auth'
+import { useAuthLayoutViewModel } from '../viewmodels/useAuthLayoutViewModel'
 import { cn } from '../lib/cn'
 
 const nav = [
@@ -67,15 +66,12 @@ const titles: Record<string, string> = {
 export function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { admin, setAdmin } = useAuth()
+  const { admin, loadSession, logout } = useAuthLayoutViewModel()
   const [collapsed, setCollapsed] = useState(false)
 
   useEffect(() => {
-    api
-      .get('/auth/me')
-      .then((r) => setAdmin(r.data))
-      .catch(() => navigate('/login'))
-  }, [navigate, setAdmin])
+    loadSession().catch(() => navigate('/login'))
+  }, [loadSession, navigate])
 
   const title = titles[location.pathname] ?? location.pathname.split('/').filter(Boolean).slice(-1)[0]?.replace(/-/g, ' ') ?? 'Dashboard'
 
@@ -83,12 +79,11 @@ export function DashboardLayout() {
     <div className="flex min-h-screen bg-page">
       <aside className={cn('flex h-screen flex-col bg-sidebar text-white transition-all', collapsed ? 'w-[72px]' : 'w-[288px]')}>
         <div className="flex h-[120px] items-center justify-center border-b border-white/10 px-4">
-          <div className="text-center">
-            <div className="mx-auto mb-1 flex size-12 items-center justify-center rounded-full bg-white text-xl font-black text-rose-600">
-              K
-            </div>
-            {!collapsed && <p className="text-sm font-semibold tracking-wide">KALKI SENA</p>}
-          </div>
+          <img
+            src="/logo.svg"
+            alt="Kalki Sena"
+            className="h-16 w-auto object-contain"
+          />
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {nav.map((item) =>
@@ -117,13 +112,7 @@ export function DashboardLayout() {
               <Users className="size-5" />
               <span>{admin?.name ?? 'Debit'}</span>
             </div>
-            <button
-              onClick={async () => {
-                await api.post('/auth/logout')
-                setAdmin(null)
-                navigate('/login')
-              }}
-            >
+            <button type="button" onClick={() => void logout()} title="Sign out">
               <Settings className="size-5" />
             </button>
           </div>

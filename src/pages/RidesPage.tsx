@@ -1,45 +1,25 @@
-import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Calendar, Car, CheckCircle2, Clock, XCircle, MapPin } from 'lucide-react'
-import { api, type Kpi, type Paginated } from '../lib/api'
-import { formatMoney } from '../lib/cn'
+import { type FormEvent } from 'react'
+import { Calendar, Car, CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { DataTable } from '../components/ui/DataTable'
 import { Pagination } from '../components/ui/Pagination'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { TableToolbar } from '../components/ui/TableToolbar'
-import { ActionButtons } from '../components/ui/Actions'
+import { ActionButtons, Modal } from '../components/ui/Actions'
+import { DetailList } from '../components/ui/DetailList'
+import { FormActions, SelectField } from '../components/ui/FormField'
 import { StatCard } from '../components/ui/StatCard'
-
-type Ride = {
-  sn: number
-  id: string
-  publicId: string
-  driverId?: string
-  driver?: string
-  rider: string
-  route: string
-  fareCents: number
-  status: string
-  time: string
-}
+import { RideRouteMap } from '../components/maps/RideRouteMap'
+import { rideStatusOptions } from '../models/options'
+import { useRidesViewModel } from '../viewmodels/useRidesViewModel'
 
 export function RidesPage() {
-  const [page, setPage] = useState(1)
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
-  const params = useMemo(() => ({ page, limit: 10, search, status }), [page, search, status])
-  const stats = useQuery({ queryKey: ['rides-stats'], queryFn: async () => (await api.get('/rides/stats')).data })
-  const { data } = useQuery({
-    queryKey: ['rides', params],
-    queryFn: async () => (await api.get<Paginated<Ride>>('/rides', { params })).data,
-  })
-  const s = stats.data as {
-    totalRidesToday: Kpi
-    completed: Kpi
-    ongoing: Kpi
-    scheduled: Kpi
-    cancelled: Kpi
-  } | undefined
+  const vm = useRidesViewModel()
+  const s = vm.stats
+
+  function onStatusSubmit(e: FormEvent) {
+    e.preventDefault()
+    vm.saveStatus()
+  }
 
   return (
     <div className="space-y-4">
@@ -53,44 +33,84 @@ export function RidesPage() {
           <StatCard title="Cancelled Rides" value={s.cancelled.value} changePct={s.cancelled.changePct} icon={<XCircle className="size-5" />} />
         </div>
       )}
-      <TableToolbar
-        search={search}
-        onSearch={(v) => {
-          setSearch(v)
-          setPage(1)
-        }}
-        status={status}
-        onStatus={(v) => {
-          setStatus(v)
-          setPage(1)
-        }}
-        statuses={[
-          { value: 'COMPLETED', label: 'Completed' },
-          { value: 'IN_PROGRESS', label: 'In Progress' },
-          { value: 'SCHEDULED', label: 'Scheduled' },
-          { value: 'CANCELLED', label: 'Cancelled' },
-        ]}
-      />
+      <TableToolbar search={vm.search} onSearch={vm.setSearch} status={vm.status} onStatus={vm.setStatus} statuses={rideStatusOptions} />
       <DataTable columns={['S.N', 'Driver ID', 'Driver', 'Rider', 'Route', 'Fare', 'Status', 'Time', 'Action']}>
-        {data?.data.map((row) => (
+        {vm.rows.map((row) => (
           <tr key={row.id}>
             <td className="px-3 py-2">{row.sn}</td>
             <td className="px-3 py-2">{row.driverId}</td>
             <td className="px-3 py-2">{row.driver}</td>
             <td className="px-3 py-2">{row.rider}</td>
             <td className="px-3 py-2">{row.route}</td>
-            <td className="px-3 py-2">{formatMoney(row.fareCents)}</td>
+            <td className="px-3 py-2">{row.fareLabel}</td>
             <td className="px-3 py-2">
               <StatusBadge status={row.status} />
             </td>
-            <td className="px-3 py-2 text-xs">{new Date(row.time).toLocaleString()}</td>
+            <td className="px-3 py-2 text-xs">{row.timeLabel}</td>
             <td className="px-3 py-2">
-              <ActionButtons onView={() => alert(row.route)} extra={<MapPin className="size-4 text-slate-400" />} />
+              <ActionButtons onView={() => vm.openView(row)} onMap={() => vm.openMap(row)} />
             </td>
           </tr>
         ))}
+        {vm.rows.length === 0 && (
+          <tr>
+            <td colSpan={9} className="px-3 py-8 text-center text-slate-500">
+              {vm.isLoading ? 'Loading rides…' : 'No rides found'}
+            </td>
+          </tr>
+        )}
       </DataTable>
-      {data && <Pagination page={data.meta.page} pageCount={data.meta.pageCount} total={data.meta.total} limit={data.meta.limit} onPage={setPage} />}
+      {vm.meta && <Pagination page={vm.meta.page} pageCount={vm.meta.pageCount} total={vm.meta.total} limit={vm.meta.limit} onPage={vm.setPage} />}
+
+      <Modal open={vm.modal?.type === 'view'} title="Ride details" onClose={vm.closeModal} size="lg">
+        {vm.modal?.type === 'view' && (
+          <div className="space-y-4">
+            <DetailList
+              items={[
+                { label: 'Ride ID', value: vm.modal.row.publicId },
+                { label: 'Driver', value: vm.modal.row.driver ?? 'Unassigned' },
+                { label: 'Driver ID', value: vm.modal.row.driverId },
+                { label: 'Rider', value: vm.modal.row.rider },
+                { label: 'Pickup', value: vm.modal.row.pickup },
+                { label: 'Dropoff', value: vm.modal.row.dropoff },
+                { label: 'Fare', value: vm.modal.row.fareLabel },
+                { label: 'Time', value: vm.modal.row.timeLabel },
+                { label: 'Status', value: <StatusBadge status={vm.modal.row.status} /> },
+              ]}
+            />
+            <form className="space-y-3" onSubmit={onStatusSubmit}>
+              <SelectField label="Update status" value={vm.statusDraft} onChange={(e) => vm.setStatusDraft(e.target.value)}>
+                {rideStatusOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </SelectField>
+              <div className="flex justify-between">
+                <button
+                  type="button"
+                  className="h-10 rounded-lg border border-slate-200 px-4 text-sm"
+                  onClick={() => {
+                    if (vm.modal?.type === 'view') vm.openMap(vm.modal.row)
+                  }}
+                >
+                  Open map
+                </button>
+                <FormActions onCancel={vm.closeModal} submitLabel="Update status" pending={vm.saving} />
+              </div>
+            </form>
+          </div>
+        )}
+      </Modal>
+
+      <RideRouteMap
+        open={vm.modal?.type === 'map'}
+        pickup={vm.modal?.type === 'map' ? vm.modal.row.pickup : ''}
+        dropoff={vm.modal?.type === 'map' ? vm.modal.row.dropoff : ''}
+        rider={vm.modal?.type === 'map' ? vm.modal.row.rider : undefined}
+        driver={vm.modal?.type === 'map' ? vm.modal.row.driver : undefined}
+        onClose={vm.closeModal}
+      />
     </div>
   )
 }

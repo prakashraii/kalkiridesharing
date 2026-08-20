@@ -1,59 +1,31 @@
-import { useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type FormEvent } from 'react'
 import { Car, CheckCircle2, Clock, Wrench, CircleDollarSign } from 'lucide-react'
-import { api, type Kpi, type Paginated } from '../lib/api'
-import { formatMoney } from '../lib/cn'
 import { DataTable } from '../components/ui/DataTable'
 import { Pagination } from '../components/ui/Pagination'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { TableToolbar } from '../components/ui/TableToolbar'
 import { ActionButtons, Modal } from '../components/ui/Actions'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { DetailList } from '../components/ui/DetailList'
+import { FormActions, FormField, SelectField, TextInput } from '../components/ui/FormField'
 import { StatCard } from '../components/ui/StatCard'
-
-type Vehicle = {
-  sn: number
-  id: string
-  publicId: string
-  name: string
-  type: string
-  ownerName: string
-  regNumber: string
-  rateCents: number
-  status: string
-}
+import { moneyLabel } from '../models/common'
+import { rentalTypeOptions, vehicleStatusOptions } from '../models/options'
+import { useRentalsViewModel } from '../viewmodels/useRentalsViewModel'
 
 export function RentalsPage() {
-  const qc = useQueryClient()
-  const [page, setPage] = useState(1)
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
-  const [editing, setEditing] = useState<Vehicle | null>(null)
-  const [form, setForm] = useState({ name: '', type: 'Car', ownerName: '', regNumber: '', rateCents: 0, status: 'AVAILABLE' })
-  const params = useMemo(() => ({ page, limit: 10, search, status }), [page, search, status])
-  const stats = useQuery({ queryKey: ['rental-stats'], queryFn: async () => (await api.get('/rentals/stats')).data })
-  const { data } = useQuery({
-    queryKey: ['rentals', params],
-    queryFn: async () => (await api.get<Paginated<Vehicle>>('/rentals/vehicles', { params })).data,
-  })
-  const save = useMutation({
-    mutationFn: (payload: typeof form & { id?: string }) =>
-      payload.id ? api.patch(`/rentals/vehicles/${payload.id}`, payload) : api.post('/rentals/vehicles', payload),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['rentals'] })
-      setEditing(null)
-    },
-  })
-  const remove = useMutation({
-    mutationFn: (id: string) => api.delete(`/rentals/vehicles/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['rentals'] }),
-  })
-  const s = stats.data as {
-    totalVehicles: Kpi
-    availableNow: Kpi
-    activeRentals: Kpi
-    underMaintenance: Kpi
-    monthlyRevenue: Kpi
-  } | undefined
+  const vm = useRentalsViewModel()
+  const s = vm.stats
+  const formOpen = vm.modal?.type === 'add' || vm.modal?.type === 'edit'
+  const typeOptions =
+    vm.form.type && !rentalTypeOptions.some((o) => o.value === vm.form.type)
+      ? [{ value: vm.form.type, label: vm.form.type }, ...rentalTypeOptions]
+      : rentalTypeOptions
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    vm.submit()
+  }
 
   return (
     <div className="space-y-4">
@@ -68,36 +40,19 @@ export function RentalsPage() {
         </div>
       )}
       <TableToolbar
-        search={search}
-        onSearch={(v) => {
-          setSearch(v)
-          setPage(1)
-        }}
-        status={status}
-        onStatus={(v) => {
-          setStatus(v)
-          setPage(1)
-        }}
-        statuses={[
-          { value: 'AVAILABLE', label: 'Available' },
-          { value: 'RENTED', label: 'Rented' },
-          { value: 'MAINTENANCE', label: 'Maintenance' },
-          { value: 'UNAVAILABLE', label: 'Unavailable' },
-        ]}
+        search={vm.search}
+        onSearch={vm.setSearch}
+        status={vm.status}
+        onStatus={vm.setStatus}
+        statuses={vehicleStatusOptions}
         extra={
-          <button
-            className="h-9 rounded-lg bg-sidebar px-3 text-sm text-white"
-            onClick={() => {
-              setForm({ name: '', type: 'Car', ownerName: '', regNumber: '', rateCents: 0, status: 'AVAILABLE' })
-              setEditing({} as Vehicle)
-            }}
-          >
+          <button className="h-9 rounded-lg bg-sidebar px-3 text-sm text-white" onClick={vm.openAdd}>
             Add vehicle
           </button>
         }
       />
       <DataTable columns={['S.N', 'Vehicle ID', 'Vehicle', 'Type', 'Owner', 'Reg. Number', 'Rate', 'Status', 'Action']}>
-        {data?.data.map((row) => (
+        {vm.rows.map((row) => (
           <tr key={row.id}>
             <td className="px-3 py-2">{row.sn}</td>
             <td className="px-3 py-2">{row.publicId}</td>
@@ -105,53 +60,81 @@ export function RentalsPage() {
             <td className="px-3 py-2">{row.type}</td>
             <td className="px-3 py-2">{row.ownerName}</td>
             <td className="px-3 py-2">{row.regNumber}</td>
-            <td className="px-3 py-2">{formatMoney(row.rateCents)}</td>
+            <td className="px-3 py-2">{row.rateLabel}</td>
             <td className="px-3 py-2">
               <StatusBadge status={row.status} />
             </td>
             <td className="px-3 py-2">
-              <ActionButtons
-                onView={() => alert(row.name)}
-                onEdit={() => {
-                  setForm({
-                    name: row.name,
-                    type: row.type,
-                    ownerName: row.ownerName,
-                    regNumber: row.regNumber,
-                    rateCents: row.rateCents,
-                    status: row.status,
-                  })
-                  setEditing(row)
-                }}
-                onDelete={() => confirm('Delete vehicle?') && remove.mutate(row.id)}
-              />
+              <ActionButtons onView={() => vm.openView(row)} onEdit={() => vm.openEdit(row)} onDelete={() => vm.openDelete(row)} />
             </td>
           </tr>
         ))}
+        {vm.rows.length === 0 && (
+          <tr>
+            <td colSpan={9} className="px-3 py-8 text-center text-slate-500">
+              {vm.isLoading ? 'Loading vehicles…' : 'No vehicles found'}
+            </td>
+          </tr>
+        )}
       </DataTable>
-      {data && <Pagination page={data.meta.page} pageCount={data.meta.pageCount} total={data.meta.total} limit={data.meta.limit} onPage={setPage} />}
-      <Modal open={!!editing} title={editing?.id ? 'Edit vehicle' : 'Add vehicle'} onClose={() => setEditing(null)}>
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            save.mutate({ ...form, rateCents: Number(form.rateCents), id: editing?.id })
-          }}
-        >
-          <input className="h-10 w-full rounded border px-3" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input className="h-10 w-full rounded border px-3" placeholder="Type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} />
-          <input className="h-10 w-full rounded border px-3" placeholder="Owner" value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} />
-          <input className="h-10 w-full rounded border px-3" placeholder="Reg number" value={form.regNumber} onChange={(e) => setForm({ ...form, regNumber: e.target.value })} />
-          <input className="h-10 w-full rounded border px-3" type="number" placeholder="Rate (cents)" value={form.rateCents} onChange={(e) => setForm({ ...form, rateCents: Number(e.target.value) })} />
-          <select className="h-10 w-full rounded border px-3" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-            <option>AVAILABLE</option>
-            <option>RENTED</option>
-            <option>MAINTENANCE</option>
-            <option>UNAVAILABLE</option>
-          </select>
-          <button className="h-10 w-full rounded bg-sidebar text-white">Save</button>
+      {vm.meta && <Pagination page={vm.meta.page} pageCount={vm.meta.pageCount} total={vm.meta.total} limit={vm.meta.limit} onPage={vm.setPage} />}
+
+      <Modal open={formOpen} title={vm.modal?.type === 'edit' ? 'Edit vehicle' : 'Add vehicle'} onClose={vm.closeModal}>
+        <form className="space-y-3" onSubmit={onSubmit}>
+          <FormField label="Vehicle name" required error={vm.errors.name}>
+            <TextInput error={vm.errors.name} value={vm.form.name} onChange={(e) => vm.setForm({ ...vm.form, name: e.target.value })} />
+          </FormField>
+          <SelectField label="Type" required error={vm.errors.type} value={vm.form.type} onChange={(e) => vm.setForm({ ...vm.form, type: e.target.value })}>
+            {typeOptions.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </SelectField>
+          <FormField label="Owner" required error={vm.errors.ownerName}>
+            <TextInput error={vm.errors.ownerName} value={vm.form.ownerName} onChange={(e) => vm.setForm({ ...vm.form, ownerName: e.target.value })} />
+          </FormField>
+          <FormField label="Registration number" required error={vm.errors.regNumber}>
+            <TextInput error={vm.errors.regNumber} value={vm.form.regNumber} onChange={(e) => vm.setForm({ ...vm.form, regNumber: e.target.value })} />
+          </FormField>
+          <FormField label="Daily rate (NPR)" required error={vm.errors.rateNpr} hint="Stored as cents on the server">
+            <TextInput type="number" min={0} error={vm.errors.rateNpr} value={vm.form.rateNpr} onChange={(e) => vm.setForm({ ...vm.form, rateNpr: e.target.value })} />
+          </FormField>
+          <SelectField label="Status" value={vm.form.status} onChange={(e) => vm.setForm({ ...vm.form, status: e.target.value })}>
+            {vehicleStatusOptions.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </SelectField>
+          <FormActions onCancel={vm.closeModal} pending={vm.saving} />
         </form>
       </Modal>
+
+      <Modal open={vm.modal?.type === 'view'} title="Vehicle details" onClose={vm.closeModal}>
+        {vm.modal?.type === 'view' && (
+          <DetailList
+            items={[
+              { label: 'Vehicle ID', value: vm.modal.row.publicId },
+              { label: 'Name', value: vm.modal.row.name },
+              { label: 'Type', value: vm.modal.row.type },
+              { label: 'Owner', value: vm.modal.row.ownerName },
+              { label: 'Reg. number', value: vm.modal.row.regNumber },
+              { label: 'Rate', value: moneyLabel(vm.modal.row.rateCents) },
+              { label: 'Status', value: <StatusBadge status={vm.modal.row.status} /> },
+            ]}
+          />
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={vm.modal?.type === 'delete'}
+        title="Delete vehicle"
+        message={`Delete ${vm.modal?.type === 'delete' ? vm.modal.row.name : 'this vehicle'}? This cannot be undone.`}
+        pending={vm.deleting}
+        onClose={vm.closeModal}
+        onConfirm={vm.confirmDelete}
+      />
     </div>
   )
 }

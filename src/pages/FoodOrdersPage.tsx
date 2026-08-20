@@ -1,44 +1,24 @@
-import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { type FormEvent } from 'react'
 import { CheckCircle2, ClipboardList, Clock, Wallet, XCircle } from 'lucide-react'
-import { api, type Kpi, type Paginated } from '../lib/api'
-import { formatMoney } from '../lib/cn'
 import { DataTable } from '../components/ui/DataTable'
 import { Pagination } from '../components/ui/Pagination'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { TableToolbar } from '../components/ui/TableToolbar'
-import { ActionButtons } from '../components/ui/Actions'
+import { ActionButtons, Modal } from '../components/ui/Actions'
+import { DetailList } from '../components/ui/DetailList'
+import { FormActions, SelectField } from '../components/ui/FormField'
 import { StatCard } from '../components/ui/StatCard'
-
-type Order = {
-  sn: number
-  id: string
-  publicId: string
-  customer: string
-  restaurant: string
-  itemCount: number
-  totalCents: number
-  paymentMethod: string
-  status: string
-}
+import { foodOrderStatusOptions } from '../models/options'
+import { useFoodOrdersViewModel } from '../viewmodels/useFoodOrdersViewModel'
 
 export function FoodOrdersPage() {
-  const [page, setPage] = useState(1)
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
-  const params = useMemo(() => ({ page, limit: 10, search, status }), [page, search, status])
-  const stats = useQuery({ queryKey: ['food-stats'], queryFn: async () => (await api.get('/food/stats')).data })
-  const { data } = useQuery({
-    queryKey: ['food', params],
-    queryFn: async () => (await api.get<Paginated<Order>>('/food/orders', { params })).data,
-  })
-  const s = stats.data as {
-    totalOrdersToday: Kpi
-    inProgress: Kpi
-    delivered: Kpi
-    cancelled: Kpi
-    revenue: Kpi
-  } | undefined
+  const vm = useFoodOrdersViewModel()
+  const s = vm.stats
+
+  function onStatusSubmit(e: FormEvent) {
+    e.preventDefault()
+    vm.saveStatus()
+  }
 
   return (
     <div className="space-y-4">
@@ -52,43 +32,63 @@ export function FoodOrdersPage() {
           <StatCard title="Revenue" value={s.revenue.value} changePct={s.revenue.changePct} money icon={<Wallet className="size-5" />} />
         </div>
       )}
-      <TableToolbar
-        search={search}
-        onSearch={(v) => {
-          setSearch(v)
-          setPage(1)
-        }}
-        status={status}
-        onStatus={(v) => {
-          setStatus(v)
-          setPage(1)
-        }}
-        statuses={[
-          { value: 'IN_PROGRESS', label: 'In Progress' },
-          { value: 'DELIVERED', label: 'Delivered' },
-          { value: 'CANCELLED', label: 'Cancelled' },
-        ]}
-      />
+      <TableToolbar search={vm.search} onSearch={vm.setSearch} status={vm.status} onStatus={vm.setStatus} statuses={foodOrderStatusOptions} />
       <DataTable columns={['S.N', 'Order-ID', 'Customer', 'Restaurant', 'Items', 'Total (NPR)', 'Payment', 'Status', 'Action']}>
-        {data?.data.map((row) => (
+        {vm.rows.map((row) => (
           <tr key={row.id}>
             <td className="px-3 py-2">{row.sn}</td>
             <td className="px-3 py-2">{row.publicId}</td>
             <td className="px-3 py-2">{row.customer}</td>
             <td className="px-3 py-2">{row.restaurant}</td>
             <td className="px-3 py-2">{row.itemCount}</td>
-            <td className="px-3 py-2">{formatMoney(row.totalCents)}</td>
+            <td className="px-3 py-2">{row.totalLabel}</td>
             <td className="px-3 py-2">{row.paymentMethod}</td>
             <td className="px-3 py-2">
               <StatusBadge status={row.status} />
             </td>
             <td className="px-3 py-2">
-              <ActionButtons onView={() => alert(row.publicId)} />
+              <ActionButtons onView={() => vm.openView(row)} />
             </td>
           </tr>
         ))}
+        {vm.rows.length === 0 && (
+          <tr>
+            <td colSpan={9} className="px-3 py-8 text-center text-slate-500">
+              {vm.isLoading ? 'Loading orders…' : 'No orders found'}
+            </td>
+          </tr>
+        )}
       </DataTable>
-      {data && <Pagination page={data.meta.page} pageCount={data.meta.pageCount} total={data.meta.total} limit={data.meta.limit} onPage={setPage} />}
+      {vm.meta && <Pagination page={vm.meta.page} pageCount={vm.meta.pageCount} total={vm.meta.total} limit={vm.meta.limit} onPage={vm.setPage} />}
+
+      <Modal open={vm.modal?.type === 'view'} title="Order details" onClose={vm.closeModal}>
+        {vm.modal?.type === 'view' && (
+          <div className="space-y-4">
+            <DetailList
+              items={[
+                { label: 'Order ID', value: vm.modal.row.publicId },
+                { label: 'Customer', value: vm.modal.row.customer },
+                { label: 'Restaurant', value: vm.modal.row.restaurant },
+                { label: 'Items', value: vm.modal.row.itemCount },
+                { label: 'Total', value: vm.modal.row.totalLabel },
+                { label: 'Payment', value: vm.modal.row.paymentMethod },
+                { label: 'Created', value: vm.modal.row.createdLabel },
+                { label: 'Status', value: <StatusBadge status={vm.modal.row.status} /> },
+              ]}
+            />
+            <form className="space-y-3" onSubmit={onStatusSubmit}>
+              <SelectField label="Update status" value={vm.statusDraft} onChange={(e) => vm.setStatusDraft(e.target.value)}>
+                {foodOrderStatusOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </SelectField>
+              <FormActions onCancel={vm.closeModal} submitLabel="Update status" pending={vm.saving} />
+            </form>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }
