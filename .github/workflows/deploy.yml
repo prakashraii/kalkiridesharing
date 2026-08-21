@@ -51,8 +51,8 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_WS_URL: ${{ vars.VITE_WS_URL }}
         run: |
-          api="${VITE_API_URL:-https://api.kalkisenadrive.com/api/v1}"
-          ws="${VITE_WS_URL:-https://api.kalkisenadrive.com}"
+          api="${VITE_API_URL:-https://kalkiridesharingapi.webstudiomatrix.com/api/v1}"
+          ws="${VITE_WS_URL:-https://kalkiridesharingapi.webstudiomatrix.com}"
           case "$api" in *localhost*|*127.0.0.1*)
             echo "::error::VITE_API_URL must not be localhost"
             exit 1

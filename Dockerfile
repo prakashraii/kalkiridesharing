@@ -13,8 +13,8 @@ COPY . .
 ARG VITE_API_URL
 ARG VITE_WS_URL
 
-RUN VITE_API_URL="${VITE_API_URL:-https://api.kalkisenadrive.com/api/v1}" \
-    VITE_WS_URL="${VITE_WS_URL:-https://api.kalkisenadrive.com}" \
+RUN VITE_API_URL="${VITE_API_URL:-https://kalkiridesharingapi.webstudiomatrix.com/api/v1}" \
+    VITE_WS_URL="${VITE_WS_URL:-https://kalkiridesharingapi.webstudiomatrix.com}" \
     npx vite build
 
 FROM nginx:1.27-alpine AS runner
