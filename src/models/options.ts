@@ -26,6 +26,25 @@ export const foodOrderStatusOptions: Option[] = [
   { value: 'CANCELLED', label: 'Cancelled' },
 ]
 
+export const bookStatusOptions: Option[] = [
+  { value: 'AVAILABLE', label: 'Available' },
+  { value: 'OUT_OF_STOCK', label: 'Out of Stock' },
+  { value: 'INACTIVE', label: 'Inactive' },
+]
+
+export const bookOrderStatusOptions: Option[] = foodOrderStatusOptions
+
+export const bookCategoryOptions: Option[] = [
+  { value: 'Fiction', label: 'Fiction' },
+  { value: 'Non-fiction', label: 'Non-fiction' },
+  { value: 'History', label: 'History' },
+  { value: 'Education', label: 'Education' },
+  { value: "Children's", label: "Children's" },
+  { value: 'Biography', label: 'Biography' },
+  { value: 'Poetry', label: 'Poetry' },
+  { value: 'Technology', label: 'Technology' },
+]
+
 export const walletStatusOptions: Option[] = [
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'PENDING', label: 'Pending' },

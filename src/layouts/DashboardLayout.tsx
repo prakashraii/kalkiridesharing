@@ -17,6 +17,7 @@ import {
   Users,
   UtensilsCrossed,
   Wallet,
+  BookOpen,
   Car,
 } from 'lucide-react'
 import { useAuthLayoutViewModel } from '../viewmodels/useAuthLayoutViewModel'
@@ -36,6 +37,14 @@ const nav = [
   { to: '/rentals', label: 'Rental', icon: Car },
   { to: '/food/orders', label: 'Food orders', icon: UtensilsCrossed },
   { to: '/restaurants', label: 'Restaurants', icon: Store },
+  {
+    label: 'Books',
+    icon: BookOpen,
+    children: [
+      { to: '/books', label: 'Book list', end: true },
+      { to: '/books/orders', label: 'Book orders' },
+    ],
+  },
   {
     label: 'Wallet & Transactions',
     icon: Wallet,
@@ -61,6 +70,8 @@ const titles: Record<string, string> = {
   '/rentals': 'Rental Management',
   '/food/orders': 'Food Orders',
   '/restaurants': 'Restaurants',
+  '/books': 'Book List',
+  '/books/orders': 'Book Orders',
   '/finance/wallet': 'Wallet & Transactions',
   '/settings': 'Settings',
 }
@@ -98,14 +109,14 @@ export function DashboardLayout() {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[70px] items-center justify-between border-b border-slate-200 bg-white px-5">
+        <header className="flex h-[70px] items-center justify-between border-b border-white/10 bg-sidebar px-5 text-white">
           <div className="flex items-center gap-3">
-            <button onClick={() => setCollapsed((v) => !v)} className="rounded p-1 hover:bg-slate-100">
-              <Menu className="size-5 text-slate-700" />
+            <button onClick={() => setCollapsed((v) => !v)} className="rounded p-1 hover:bg-white/10">
+              <Menu className="size-5 text-white" />
             </button>
             <h1 className="text-xl font-semibold">{title}</h1>
           </div>
-          <div className="flex items-center gap-4 text-sm text-slate-600">
+          <div className="flex items-center gap-4 text-sm text-white/80">
             <button className="flex items-center gap-1">
               EN <ChevronDown className="size-3" />
             </button>
@@ -160,7 +171,7 @@ function NavGroup({
   item: {
     label: string
     icon: typeof LayoutDashboard
-    children: { to: string; label: string; state?: string }[]
+    children: { to: string; label: string; state?: string; end?: boolean }[]
   }
   collapsed: boolean
 }) {
@@ -188,6 +199,7 @@ function NavGroup({
             <NavLink
               key={child.label}
               to={child.to}
+              end={child.end}
               state={child.state}
               className={({ isActive }) =>
                 cn(

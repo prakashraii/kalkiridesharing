@@ -12,6 +12,7 @@ const styles: Record<string, string> = {
   RENTED: 'bg-sky-100 text-sky-700',
   MAINTENANCE: 'bg-amber-100 text-amber-700',
   UNAVAILABLE: 'bg-slate-200 text-slate-600',
+  OUT_OF_STOCK: 'bg-rose-100 text-rose-700',
   DELIVERED: 'bg-emerald-100 text-emerald-700',
   CREDIT: 'bg-emerald-100 text-emerald-700',
   DEBIT: 'bg-rose-100 text-rose-700',
@@ -24,6 +25,7 @@ const labels: Record<string, string> = {
   ACTIVE: 'Active',
   INACTIVE: 'Inactive',
   SUSPENDED: 'Suspended',
+  OUT_OF_STOCK: 'Out of Stock',
 }
 
 export function StatusBadge({ status }: { status: string }) {

@@ -6,6 +6,8 @@ import { CustomersPage } from './pages/CustomersPage'
 import { DriversPage } from './pages/DriversPage'
 import { RidesPage } from './pages/RidesPage'
 import { RentalsPage } from './pages/RentalsPage'
+import { BookOrdersPage } from './pages/BookOrdersPage'
+import { BooksPage } from './pages/BooksPage'
 import { FoodOrdersPage } from './pages/FoodOrdersPage'
 import { RestaurantsPage } from './pages/RestaurantsPage'
 import { WalletPage } from './pages/WalletPage'
@@ -24,6 +26,8 @@ export default function App() {
         <Route path="/rentals" element={<RentalsPage />} />
         <Route path="/food/orders" element={<FoodOrdersPage />} />
         <Route path="/restaurants" element={<RestaurantsPage />} />
+        <Route path="/books" element={<BooksPage />} />
+        <Route path="/books/orders" element={<BookOrdersPage />} />
         <Route path="/finance/wallet" element={<WalletPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/coming-soon/:module" element={<ComingSoonPage />} />
