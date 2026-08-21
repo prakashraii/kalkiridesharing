@@ -1,0 +1,7 @@
+services:
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/prakashraii/kalkiridesharing:latest}
+    container_name: kalki-dashboard
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-3005}:80"
