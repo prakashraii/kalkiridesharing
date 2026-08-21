@@ -15,7 +15,7 @@ ARG VITE_WS_URL
 
 RUN VITE_API_URL="${VITE_API_URL:-https://api.kalkisenadrive.com/api/v1}" \
     VITE_WS_URL="${VITE_WS_URL:-https://api.kalkisenadrive.com}" \
-    npm run build
+    npx vite build
 
 FROM nginx:1.27-alpine AS runner
 COPY deploy/nginx/spa.conf /etc/nginx/conf.d/default.conf
