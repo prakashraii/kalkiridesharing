@@ -83,6 +83,8 @@ jobs:
     permissions:
       contents: read
       packages: read
+    env:
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH_WEB || '/var/www/kalki-dashboard' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -116,9 +118,9 @@ jobs:
           chmod 600 ~/.ssh/config
 
       - name: Sync compose + deploy helpers
-        env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH_WEB }}
         run: |
+          set -euo pipefail
+          : "${DEPLOY_PATH:?DEPLOY_PATH_WEB secret is empty}"
           ssh kalki "mkdir -p '${DEPLOY_PATH}/deploy/nginx'"
           rsync -az -e ssh ./docker-compose.yml "kalki:${DEPLOY_PATH}/"
           rsync -az -e ssh ./deploy/remote-deploy.sh "kalki:${DEPLOY_PATH}/deploy/"
@@ -127,7 +129,6 @@ jobs:
 
       - name: Ship image to VPS and restart
         env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH_WEB }}
           IMAGE: ${{ needs.build-and-push.outputs.image }}
           SHA_TAG: ${{ needs.build-and-push.outputs.sha_tag }}
         run: |
